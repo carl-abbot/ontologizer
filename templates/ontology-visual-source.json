@@ -1,0 +1,44 @@
+{
+  "title": "Ontology visual map",
+  "purpose": "Explain the main concepts and relationships for a product area.",
+  "audience": "Product owners, designers, engineers, and AI agents",
+  "source": {
+    "name": "Name of ontology source or relationship index",
+    "path": "path/to/source-of-truth.md",
+    "status": "Observed / Inferred / Proposed / Approved"
+  },
+  "palette": {
+    "Catalog": "#2563eb",
+    "Market": "#16a34a",
+    "Publishing": "#9333ea",
+    "AI": "#ea580c"
+  },
+  "concepts": [
+    {
+      "id": "product",
+      "name": "Product",
+      "domain": "Catalog",
+      "type": "Object",
+      "status": "Approved",
+      "definition": "A sellable item or family of variants in the catalog.",
+      "badges": ["Core"],
+      "aiReadiness": "Explain",
+      "owner": "Catalog team",
+      "source": "Concept card: Product",
+      "openQuestions": []
+    }
+  ],
+  "relationships": [
+    {
+      "from": "product",
+      "relationship": "has",
+      "to": "variant",
+      "kind": "structural",
+      "status": "Approved",
+      "notes": "One product can have many variants."
+    }
+  ],
+  "openQuestions": [
+    "Which team approves changes to availability rules?"
+  ]
+}
