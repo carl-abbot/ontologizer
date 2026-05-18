@@ -1,31 +1,49 @@
 # Ontologizer
 
-Ontologizer is an OpenClaw agent skill for people who want their product to use the same words everywhere.
+Ontologizer is an OpenClaw agent skill for building a clear product ontology: the named concepts in a product, their attributes, their relationships, their states, and the rules that hold them together.
 
-It helps you define the main concepts in an app, spot where language has drifted, and give AI agents a clear model of how the product works. The point is not to build a formal ontology for its own sake. The point is to make product, design, support, engineering, and AI work from the same map.
+The point is understanding. A good ontology gives the team and its AI agents the same model of the product. That model can then guide product work, documentation, support, automation, and agent behavior without re-teaching the same concepts every time.
 
-## What it helps with
+## Why this matters
 
-- Define product concepts in plain language.
-- Compare terms that sound similar but mean different things.
-- Review UI copy and flows for confusing product language.
-- Turn messy feature briefs into cleaner concept maps.
-- Decide what an AI can safely explain, suggest, draft, act on, or audit.
-- Keep ontology material lightweight enough that people will actually use it.
+Products get messy because people use the same word for different things, or different words for the same thing. A "project" becomes a folder in one screen, a goal in another, and a billing container in a third. Humans can sometimes muddle through. AI agents usually cannot. They guess.
 
-## Example
+A product ontology reduces that guessing. It defines the important concepts and relationships directly enough that people can read them and agents can use them.
 
-In a pet-care booking app, teams may use “visit,” “booking,” “walk,” “drop-in,” and “care session” as if they mean the same thing. They often do not.
+## What the skill helps you do
 
-Ontologizer helps separate the concepts:
+- Find the concepts already hiding in your product.
+- Define attributes, states, relationships, and rules.
+- Separate approved product meaning from guesses and proposals.
+- Turn messy terminology into a shared model.
+- Review new features against the model before they add confusion.
+- Give AI agents a stable product map they can reason from.
+- Improve the ontology over time as the product changes.
 
-- a booking is the agreement,
-- a visit is the scheduled care event,
-- a care instruction is what the sitter must follow,
-- a pet has needs, risks, and routines,
-- an emergency contact has a role when something goes wrong.
+## Tiny example: fruit
 
-Once those concepts are clear, the product can use better labels, the support team can answer consistently, and an AI assistant can speak about the product without inventing its own rules.
+Fruit is boring, which makes it useful.
+
+A fruit can have attributes: color, variety, ripeness, sweetness, weight.
+
+A fruit can have relationships: it grows on a plant, belongs to a category, appears in a recipe, ripens after it is picked.
+
+That is ontology work in miniature. You name the concepts, describe their attributes, and show how they relate. The same move works for a real product.
+
+## Product example: notetaking app
+
+Before ontology work, a notetaking app might have notes, docs, pages, spaces, folders, tags, tasks, reminders, links, backlinks, and projects. The team uses the words loosely. The AI assistant guesses from context.
+
+After ontology work, the model is clearer:
+
+- A note captures an idea.
+- A task is a commitment with a status.
+- A project groups work toward an outcome.
+- A tag describes a note without owning it.
+- A backlink connects two notes.
+- A reminder belongs to a task or note and has a trigger.
+
+Now the team can improve the model instead of arguing with every interface, help article, and AI response separately.
 
 ## Structure
 
@@ -33,4 +51,4 @@ Once those concepts are clear, the product can use better labels, the support te
 - `references/` contains deeper guidance.
 - `templates/` contains reusable output shapes.
 - `examples/` contains sample outputs.
-- `scripts/` contains small helper tools for term extraction, drift checks, and visualization experiments.
+- `scripts/` contains helper tools for term extraction, drift checks, and visualization experiments.
