@@ -1,13 +1,13 @@
 ---
 name: ontologizer
-description: Helps create, use, review, and maintain practical product ontologies: clear concept models that define a product's important concepts, attributes, relationships, states, rules, and provenance so people and AI agents can reason from the same product map. Use for product understanding, domain modeling, terminology decisions, feature semantics, ontology governance, and AI-readiness.
+description: Helps create, use, review, and maintain practical product ontologies for product development, product design, interface semantics, terminology governance, and AI-readiness. Use when the user asks about product concepts, definitions, terminology, domain modeling, taxonomy vs ontology, feature semantics, UI language consistency, ontology governance, or whether AI can safely explain, suggest, draft, act, or audit product behavior.
 ---
 
 # Ontologizer
 
-Use this skill to help users turn messy product meaning into a clear product ontology: a shared model of the concepts, attributes, relationships, states, and rules that make the product work.
+Use this skill to help users turn messy product meaning into a living, useful product ontology.
 
-The skill should help people understand, improve, and apply their product model. It should not create formal ontology work for its own sake.
+The skill should support product decisions. It should not create formal ontology work for its own sake.
 
 ## Core stance
 
@@ -20,8 +20,6 @@ Use ontology thinking as a lens:
 - What rules constrain them?
 - What actions can users or systems take?
 - What terms do users, teams, and systems use?
-- Which facts are observed, inferred, proposed, or approved?
-- What map can humans and AI agents use together?
 - What can AI safely explain, suggest, draft, act on, or audit?
 
 Match depth to the user's need, the ambiguity, the risk, reuse across surfaces, and whether AI action is involved.
@@ -34,7 +32,7 @@ Use this skill when the user asks to:
 - Compare terms or decide whether two terms are the same.
 - Create, review, or maintain a product ontology.
 - Review a feature brief for conceptual gaps, overlap, or dependencies.
-- Review UI labels, IA, or flows when they reveal unclear concepts.
+- Review UI labels, IA, or flows for semantic clarity.
 - Detect terminology drift or overloaded terms.
 - Decide whether something should be a glossary entry, concept card, deeper model, or not modeled yet.
 - Check whether AI can explain, diagnose, suggest, draft, act, or audit product behavior.

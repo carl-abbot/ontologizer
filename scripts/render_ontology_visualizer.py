@@ -75,20 +75,31 @@ def build_mermaid(data: dict, palette: dict[str, str]) -> str:
     concepts = data["concepts"]
     relationships = data["relationships"]
     concept_ids = {mermaid_id(c.get("id") or c.get("name")) for c in concepts}
+    hero_id = data.get("map", {}).get("hero") or next((c.get("id") for c in concepts if c.get("hero")), None)
     domains: dict[str, list[dict]] = {}
     for concept in concepts:
         domains.setdefault(concept.get("domain") or "General", []).append(concept)
+    if hero_id:
+        hero_domain = next((c.get("domain") or "General" for c in concepts if c.get("id") == hero_id), None)
+        if hero_domain and hero_domain in domains:
+            domains = {hero_domain: domains[hero_domain], **{k: v for k, v in domains.items() if k != hero_domain}}
 
     # Conservative Mermaid: no YAML frontmatter in generated HTML. Browser-rendered
     # Mermaid blocks are more reliable when config is passed to mermaid.initialize().
-    lines = ["flowchart LR", "  %% Beta ontology map: generated view, not source of truth."]
+    direction = data.get("map", {}).get("direction") or "LR"
+    if direction not in {"LR", "TD"}:
+        direction = "LR"
+    lines = [f"flowchart {direction}", "  %% Beta ontology map: generated view, not source of truth."]
 
     for domain, items in domains.items():
         group_id = f"domain_group_{slug(domain)}"
         lines.append(f"  subgraph {group_id}[{node_label(domain)}]")
         for concept in items:
             cid = mermaid_id(concept.get("id") or concept.get("name"))
-            lines.append(f"    {cid}[{node_label(concept.get('name') or cid)}]")
+            label = node_label(concept.get('name') or cid)
+            if concept.get("id") == hero_id or concept.get("hero"):
+                label = f"★ {label}"
+            lines.append(f"    {cid}[{label}]")
         lines.append("  end")
         lines.append("")
 
@@ -106,11 +117,17 @@ def build_mermaid(data: dict, palette: dict[str, str]) -> str:
     lines.append("")
     for domain, color in palette.items():
         class_name = f"domain_{slug(domain)}"
+        group_id = f"domain_group_{slug(domain)}"
         lines.append(f"  classDef {class_name} fill:{lighten(color, 0.88)},stroke:{color},stroke-width:2px,color:#0f172a;")
+        lines.append(f"  style {group_id} fill:{lighten(color, 0.94)},stroke:{lighten(color, 0.35)},stroke-width:1.5px;")
         ids = [mermaid_id(c.get("id") or c.get("name")) for c in domains.get(domain, [])]
         ids = [i for i in ids if i in concept_ids]
         if ids:
             lines.append(f"  class {','.join(ids)} {class_name};")
+    if hero_id:
+        hero_mid = mermaid_id(hero_id)
+        lines.append("  classDef heroConcept stroke-width:4px,font-weight:bold;")
+        lines.append(f"  class {hero_mid} heroConcept;")
     return "\n".join(lines)
 
 
@@ -137,6 +154,41 @@ def build_html(data: dict, source_path: Path, palette: dict[str, str], mermaid: 
     def domain_for(cid: str | None) -> str:
         return concept_by_id.get(cid or "", {}).get("domain") or "General"
 
+    concept_terms = []
+    for concept in concepts:
+        name = concept.get("name")
+        if name:
+            concept_terms.append((str(name), concept.get("id"), domain_for(concept.get("id"))))
+    concept_terms.sort(key=lambda item: len(item[0]), reverse=True)
+
+    def concept_ref(name: str, cid: str | None = None, domain: str | None = None) -> str:
+        ref_domain = domain or domain_for(cid)
+        return f'<span class="concept-ref domain-{slug(ref_domain)}">{escape(name)}</span>'
+
+    def render_inline(text_value: str | None) -> str:
+        raw = str(text_value or "")
+        if not raw:
+            return ""
+        matches = []
+        occupied: list[tuple[int, int]] = []
+        for name, cid, domain in concept_terms:
+            pattern = re.compile(r"(?<![A-Za-z0-9])" + re.escape(name) + r"(?![A-Za-z0-9])")
+            for match in pattern.finditer(raw):
+                span = match.span()
+                if any(not (span[1] <= used[0] or span[0] >= used[1]) for used in occupied):
+                    continue
+                occupied.append(span)
+                matches.append((span[0], span[1], match.group(0), cid, domain))
+        matches.sort()
+        out = []
+        pos = 0
+        for start, end, label, cid, domain in matches:
+            out.append(escape(raw[pos:start]))
+            out.append(concept_ref(label, cid, domain))
+            pos = end
+        out.append(escape(raw[pos:]))
+        return "".join(out)
+
     palette_css = "\n".join(
         f".domain-{slug(domain)}{{--domain:{color};--domain-soft:{lighten(color, 0.90)};--domain-mid:{lighten(color, 0.78)};}}"
         for domain, color in palette.items()
@@ -153,15 +205,14 @@ def build_html(data: dict, source_path: Path, palette: dict[str, str], mermaid: 
         if r.get("to") in connected:
             connected[r.get("to")].append({"dir": "in", **r})
 
+    hero_id = data.get("map", {}).get("hero") or next((c.get("id") for c in concepts if c.get("hero")), None)
+    display_concepts = sorted(concepts, key=lambda item: (0 if item.get("id") == hero_id or item.get("hero") else 1, item.get("domain") or "", item.get("name") or ""))
+
     concept_cards: list[str] = []
-    for c in concepts:
+    for c in display_concepts:
         cid = c.get("id")
         domain = c.get("domain") or "General"
-        chips = [badge(c.get("type")), badge(c.get("status"), "status")]
-        if c.get("aiReadiness"):
-            chips.append(badge(f"AI {c['aiReadiness']}", "ai"))
-        for b in c.get("badges") or []:
-            chips.append(badge(b))
+        extra_badges = ", ".join(str(b) for b in (c.get("badges") or [])) or "None"
 
         links = []
         for rel in connected.get(cid, [])[:5]:
@@ -177,22 +228,26 @@ def build_html(data: dict, source_path: Path, palette: dict[str, str], mermaid: 
         open_q = c.get("openQuestions") or []
         open_html = ""
         if open_q:
-            open_html = '<div class="open"><strong>Open question:</strong> ' + escape("; ".join(open_q)) + "</div>"
+            open_html = '<div class="open"><strong>Open question:</strong> ' + render_inline("; ".join(open_q)) + "</div>"
 
         concept_cards.append(f"""
-        <article class="card domain-{slug(domain)}" id="concept-{escape(slug(cid or c.get('name') or 'concept'))}">
+        <article class="card domain-{slug(domain)} {'hero-card' if cid == hero_id or c.get('hero') else ''}" id="concept-{escape(slug(cid or c.get('name') or 'concept'))}">
           <div class="card-accent"></div>
           <div class="card-head">
             <span class="domain-label">{escape(domain)}</span>
-            <div class="badges">{''.join(chips)}</div>
           </div>
           <h3>{escape(c.get('name') or cid or 'Concept')}</h3>
-          <p class="definition">{escape(c.get('definition') or 'No definition supplied.')}</p>
+          <p class="definition">{render_inline(c.get('definition') or 'No definition supplied.')}</p>
           <div class="connected"><h4>Connected in this map</h4><div class="rel-chips">{links_html}</div></div>
           {open_html}
           <details class="card-meta">
-            <summary>Source and ownership</summary>
+            <summary>Details</summary>
             <dl>
+              <dt>Domain</dt><dd>{escape(domain)}</dd>
+              <dt>Type</dt><dd>{escape(c.get('type') or 'Not specified')}</dd>
+              <dt>Status</dt><dd>{escape(c.get('status') or 'Not specified')}</dd>
+              <dt>AI</dt><dd>{escape(c.get('aiReadiness') or 'Not specified')}</dd>
+              <dt>Tags</dt><dd>{escape(extra_badges)}</dd>
               <dt>Owner</dt><dd>{escape(c.get('owner') or 'Open')}</dd>
               <dt>Source</dt><dd>{escape(c.get('source') or source.get('name') or 'Not specified')}</dd>
             </dl>
@@ -210,7 +265,7 @@ def build_html(data: dict, source_path: Path, palette: dict[str, str], mermaid: 
             f"<td><span class='concept-pill domain-{slug(to_domain)}'>{escape(concept_name(r.get('to')))}</span></td>"
             f"<td><span class='subtle-pill'>{escape(r.get('kind') or '')}</span></td>"
             f"<td><span class='subtle-pill'>{escape(r.get('status') or '')}</span></td>"
-            f"<td>{escape(r.get('notes') or '')}</td>"
+            f"<td>{render_inline(r.get('notes') or '')}</td>"
             "</tr>"
         )
 
@@ -262,20 +317,27 @@ h1 {{ font-size: clamp(30px, 5vw, 54px); line-height: .96; letter-spacing: -0.05
 .swatch {{ width: 11px; height: 11px; display: inline-block; border-radius: 999px; }}
 .mermaid-wrap {{ padding: 8px 14px 18px; overflow: auto; }}
 .mermaid {{ min-height: 280px; background: #fffefa; border: 1px solid #eee7d8; border-radius: 18px; padding: 14px; }}
+.mermaid .cluster-label, .mermaid .cluster-label span {{ font-size: 11px !important; color: #475569 !important; font-weight: 700 !important; }}
+.mermaid .edgeLabel, .mermaid .edgeLabel span {{ color: #334155 !important; background: #fffdf8 !important; }}
+.mermaid .edgeLabel rect {{ fill: #fffdf8 !important; }}
+.mermaid .flowchart-link {{ stroke: #94a3b8 !important; }}
+.map-question {{ max-width: 760px; margin: 0 auto 18px; padding: 0 20px; text-align: center; color: #374151; font-size: 17px; }}
 .section-title {{ display:flex; align-items:baseline; justify-content:space-between; gap: 16px; margin: 28px 0 12px; }}
 .section-title h2 {{ margin:0; font-size: 24px; letter-spacing: -.02em; }}
 .hint {{ color: var(--muted); font-size: 13px; }}
 .cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(285px, 1fr)); gap: 14px; }}
-.card {{ --domain: #64748b; --domain-soft: #f8fafc; --domain-mid: #e2e8f0; position: relative; background: linear-gradient(180deg, var(--domain-soft), #fff 68%); border: 1px solid var(--line); border-radius: 22px; padding: 16px; box-shadow: 0 10px 28px rgba(23,32,51,0.055); overflow:hidden; }}
-.card-accent {{ position:absolute; inset:0 auto 0 0; width: 7px; background: var(--domain); }}
+.card {{ --domain: #64748b; --domain-soft: #f8fafc; --domain-mid: #e2e8f0; position: relative; background: linear-gradient(135deg, var(--domain-soft) 0%, #fffefa 46%, #ffffff 100%); border: 2px solid var(--domain-mid); border-radius: 22px; padding: 16px; box-shadow: 0 10px 28px rgba(23,32,51,0.055); overflow:hidden; }}
+.card-accent {{ position:absolute; inset:0 auto 0 0; width: 8px; background: var(--domain); }}
+.card::before {{ content:""; position:absolute; inset:0 0 auto 0; height: 76px; background: linear-gradient(90deg, var(--domain-mid), transparent 72%); opacity:.45; pointer-events:none; }}
+.card > *:not(.card-accent) {{ position: relative; }}
 .card-head {{ display:flex; align-items:flex-start; gap:8px; margin-left: 3px; }}
-.domain-label {{ color: var(--domain); font-weight: 850; margin-right:auto; }}
-.badges {{ display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end; }}
-.card h3 {{ margin: 12px 0 5px; font-size: 24px; letter-spacing: -.025em; }}
+.domain-label {{ color: var(--domain); background: var(--domain-soft); border: 1px solid var(--domain-mid); border-radius: 999px; padding: 3px 9px; font-weight: 850; margin-right:auto; }}
+.card h3 {{ margin: 14px 0 5px; font-size: 25px; letter-spacing: -.025em; color: var(--domain); }}
+.hero-card {{ grid-column: span 2; }}
+.hero-card h3 {{ font-size: 32px; }}
+@media (max-width: 760px) {{ .hero-card {{ grid-column: auto; }} }}
 .definition {{ margin: 0; color: #273244; font-size: 15px; }}
-.badge {{ border: 1px solid rgba(23,32,51,.12); background: rgba(255,255,255,.78); border-radius: 999px; padding: 2px 7px; font-size: 11px; color: #374151; white-space: nowrap; }}
-.badge.status {{ font-weight: 800; }}
-.badge.ai {{ border-color: #fdba74; background: #fff7ed; color: #9a3412; }}
+.concept-ref {{ --domain:#64748b; --domain-soft:#f8fafc; --domain-mid:#e2e8f0; display:inline; color: var(--domain); background: var(--domain-soft); border: 1px solid var(--domain-mid); border-radius: 7px; padding: 0 4px; font-weight: 750; white-space: nowrap; }}
 .connected {{ margin-top: 13px; padding-top: 12px; border-top: 1px solid rgba(23,32,51,.09); }}
 .connected h4 {{ margin:0 0 7px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing:.06em; }}
 .rel-chips {{ display:flex; gap: 6px; flex-wrap: wrap; }}
@@ -283,7 +345,7 @@ h1 {{ font-size: clamp(30px, 5vw, 54px); line-height: .96; letter-spacing: -0.05
 .concept-pill {{ font-weight: 800; border-left: 4px solid var(--domain); }}
 .subtle-pill {{ display:inline-flex; border:1px solid var(--line); background:#fafafa; color:#5b6472; border-radius:999px; padding:3px 7px; font-size:12px; }}
 .open {{ margin-top: 10px; background:#fff7ed; border:1px solid #fed7aa; border-radius: 12px; padding: 8px; color:#7c2d12; font-size: 13px; }}
-.card-meta {{ margin-top: 12px; color: var(--muted); font-size: 13px; }}
+.card-meta {{ margin-top: 12px; color: var(--muted); font-size: 13px; border-top: 1px solid rgba(23,32,51,.08); padding-top: 10px; }}
 .card-meta summary {{ cursor:pointer; }}
 dl {{ display: grid; grid-template-columns: 70px 1fr; gap: 4px 8px; margin: 9px 0 0; }}
 dt {{ color: var(--faint); }} dd {{ margin: 0; }}
@@ -291,9 +353,9 @@ dt {{ color: var(--faint); }} dd {{ margin: 0; }}
 table {{ width: 100%; border-collapse: collapse; font-size: 14px; }}
 th, td {{ text-align: left; border-bottom: 1px solid var(--line); padding: 10px 8px; vertical-align: top; }}
 th {{ color: #596274; font-size:12px; text-transform:uppercase; letter-spacing:.06em; background: #faf8f2; }}
-.glossary {{ display:grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap:10px; }}
-.glossary div {{ background:#faf8f2; border:1px solid var(--line); border-radius:14px; padding:10px; }}
-.glossary strong {{ display:block; }}
+.glossary-panel summary {{ cursor:pointer; font-weight: 850; font-size: 18px; }}
+.glossary-table {{ margin-top: 10px; font-size: 13px; }}
+.glossary-table th {{ width: 110px; }}
 .meta-block {{ margin-top: 20px; color: var(--muted); font-size: 13px; }}
 .meta-block summary {{ cursor:pointer; }}
 .muted {{ color: var(--muted); }}
@@ -305,29 +367,28 @@ th {{ color: #596274; font-size:12px; text-transform:uppercase; letter-spacing:.
   <header>
     <div class="kicker">Ontology visual map · beta</div>
     <h1>{escape(title)}</h1>
-    <p class="answer">{escape(purpose)}</p>
-    <div class="orientation" aria-label="How to read this page">
-      <div><strong>1. Start with the map</strong><span>It shows the few relationships that orient the product area.</span></div>
-      <div><strong>2. Read the cards</strong><span>Cards explain what each concept means and where it connects.</span></div>
-      <div><strong>3. Check the index</strong><span>The table keeps the relationships traceable to the source.</span></div>
+    <div class="orientation" aria-label="Page contents">
+      <div><strong>Concepts</strong><span>The important product ideas and what each one means.</span></div>
+      <div><strong>Map</strong><span>The visible structure between the main concepts.</span></div>
+      <div><strong>Relationship index</strong><span>The traceable relationship list generated from the source.</span></div>
     </div>
   </header>
 
-  <section class="map-shell">
-    <div class="map-head">
-      <div><h2>Structural map</h2><div class="hint">Colors group concepts by product domain. Edge labels name the relationship.</div></div>
-      <div class="legend" aria-label="Color legend"><span>Legend</span><ul>{legend_items}</ul></div>
-    </div>
-    <div class="mermaid-wrap"><pre class="mermaid">{escape(mermaid)}</pre></div>
-  </section>
-
   <section>
-    <div class="section-title"><h2>Concept catalog</h2><span class="hint">Meaning first; ownership and source are tucked into each card.</span></div>
+    <div class="section-title"><h2>Concepts</h2></div>
     <div class="cards">{''.join(concept_cards)}</div>
   </section>
 
+  <section class="map-shell" style="margin-top:24px">
+    <div class="map-head">
+      <div><h2>Map</h2></div>
+    </div>
+    <div class="mermaid-wrap"><pre class="mermaid">{escape(mermaid)}</pre></div>
+    <p class="map-question">{escape(purpose)}</p>
+  </section>
+
   <section class="panel" style="margin-top:24px">
-    <div class="section-title" style="margin-top:0"><h2>Relationship index</h2><span class="hint">Authoritative for this generated view; update the source, then regenerate.</span></div>
+    <div class="section-title" style="margin-top:0"><h2>Relationship index</h2></div>
     <table>
       <thead><tr><th>From</th><th>Relationship</th><th>To</th><th>Kind</th><th>Status</th><th>Notes</th></tr></thead>
       <tbody>{''.join(rows)}</tbody>
@@ -339,17 +400,19 @@ th {{ color: #596274; font-size:12px; text-transform:uppercase; letter-spacing:.
     <ul>{questions}</ul>
   </section>
 
-  <section class="panel" style="margin-top:18px">
-    <h2 style="margin-top:0">Reading glossary</h2>
-    <div class="glossary">
-      <div><strong>Domain</strong>The product area a concept belongs to. Color uses the same domain palette as the map.</div>
-      <div><strong>Status</strong>Whether the concept or relationship is observed, inferred, proposed, approved, deprecated, or rejected.</div>
-      <div><strong>Kind</strong>The relationship family, such as structural, dependency, constraint, computed, or inferred.</div>
-      <div><strong>AI badge</strong>The highest AI capability currently suggested by the source: explain, diagnose, suggest, draft, act, or audit.</div>
-      <div><strong>Owner</strong>The person or team expected to maintain or approve the concept.</div>
-      <div><strong>Source</strong>Where the concept came from. Change the source material, then regenerate this visualizer.</div>
-    </div>
-  </section>
+  <details class="panel glossary-panel" style="margin-top:18px">
+    <summary>Glossary</summary>
+    <table class="glossary-table">
+      <tbody>
+        <tr><th>Domain</th><td>The product area a concept belongs to. Domain color is applied to concepts wherever they appear.</td></tr>
+        <tr><th>Status</th><td>Whether the concept or relationship is observed, inferred, proposed, approved, deprecated, or rejected.</td></tr>
+        <tr><th>Kind</th><td>The relationship family, such as structural, dependency, constraint, computed, or inferred.</td></tr>
+        <tr><th>AI</th><td>The highest AI capability currently suggested by the source: explain, diagnose, suggest, draft, act, or audit.</td></tr>
+        <tr><th>Owner</th><td>The person or team expected to maintain or approve the concept.</td></tr>
+        <tr><th>Source</th><td>Where the concept came from. Change the source material, then regenerate this visualizer.</td></tr>
+      </tbody>
+    </table>
+  </details>
 
   <details class="meta-block">
     <summary>Source and generation details</summary>

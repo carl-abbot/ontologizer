@@ -52,3 +52,12 @@ Now the team can improve the model instead of arguing with every interface, help
 - `templates/` contains reusable output shapes.
 - `examples/` contains sample outputs.
 - `scripts/` contains helper tools for term extraction, drift checks, and visualization experiments.
+
+## Development workflow
+
+The installed OpenClaw skill at `/Users/carl/.openclaw/skills/ontologizer` is the working tree.
+
+- `next` is the active development branch. Routine changes are committed and pushed there.
+- `main` is the published branch linked from `ontologizer.dev`.
+- Publish by opening or updating a pull request from `next` to `main`, validating the skill, and merging when stable.
+- `.openclaw/` is local runtime metadata and is intentionally not committed.
