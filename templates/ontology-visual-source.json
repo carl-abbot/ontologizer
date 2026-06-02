@@ -1,44 +1,167 @@
 {
-  "title": "Ontology visual map",
-  "purpose": "Explain the main concepts and relationships for a product area.",
-  "audience": "Product owners, designers, engineers, and AI agents",
+  "title": "The core concepts of a notes app",
+  "purpose": "Notes are the center of the product. Notebooks and Tags organize them, Shared Spaces expose them to teammates, Permissions protect them, and Summary helps people understand them faster.",
+  "audience": "Product owners, designers, engineers, and AI assistants",
   "source": {
-    "name": "Name of ontology source or relationship index",
-    "path": "path/to/source-of-truth.md",
-    "status": "Observed / Inferred / Proposed / Approved"
+    "name": "Example note-app ontology source",
+    "path": "/tmp/notes-app-ontology-source.json",
+    "status": "Proposed"
   },
   "palette": {
-    "Catalog": "#2563eb",
-    "Market": "#16a34a",
-    "Publishing": "#9333ea",
-    "AI": "#ea580c"
+    "Writing": "#2563eb",
+    "Organization": "#16a34a",
+    "Collaboration": "#9333ea",
+    "AI assistance": "#ea580c"
   },
   "concepts": [
     {
-      "id": "product",
-      "name": "Product",
-      "domain": "Catalog",
+      "id": "note",
+      "name": "Note",
+      "domain": "Writing",
       "type": "Object",
       "status": "Approved",
-      "definition": "A sellable item or family of variants in the catalog.",
-      "badges": ["Core"],
+      "definition": "A Note is the main piece of written content in the app. A Note can belong to a Notebook and can use Tags.",
+      "badges": [
+        "Core concept"
+      ],
       "aiReadiness": "Explain",
-      "owner": "Catalog team",
-      "source": "Concept card: Product",
-      "openQuestions": []
+      "owner": "Product team",
+      "source": "Core product model",
+      "hero": true
+    },
+    {
+      "id": "notebook",
+      "name": "Notebook",
+      "domain": "Organization",
+      "type": "Object",
+      "status": "Approved",
+      "definition": "A Notebook groups Notes around a project, topic, or area of work.",
+      "badges": [
+        "Core concept"
+      ],
+      "aiReadiness": "Suggest",
+      "owner": "Product team",
+      "source": "Core product model"
+    },
+    {
+      "id": "tag",
+      "name": "Tag",
+      "domain": "Organization",
+      "type": "Object",
+      "status": "Approved",
+      "definition": "A Tag labels Notes across Notebooks so related ideas can be found together.",
+      "badges": [
+        "Cross-cutting"
+      ],
+      "aiReadiness": "Suggest",
+      "owner": "Product team",
+      "source": "Core product model"
+    },
+    {
+      "id": "shared_space",
+      "name": "Shared Space",
+      "domain": "Collaboration",
+      "type": "Context",
+      "status": "Proposed",
+      "definition": "A Shared Space is where teammates can access selected Notebooks and Notes.",
+      "badges": [
+        "Needs decision"
+      ],
+      "aiReadiness": "Draft",
+      "owner": "Collaboration team",
+      "source": "Sharing feature brief",
+      "openQuestions": [
+        "Can a Note belong to more than one Shared Space?"
+      ]
+    },
+    {
+      "id": "permission",
+      "name": "Permission",
+      "domain": "Collaboration",
+      "type": "Rule",
+      "status": "Proposed",
+      "definition": "Permission controls who can read, edit, or share a Note inside a Shared Space.",
+      "badges": [
+        "Constraint"
+      ],
+      "aiReadiness": "Diagnose",
+      "owner": "Collaboration team",
+      "source": "Sharing feature brief"
+    },
+    {
+      "id": "summary",
+      "name": "Summary",
+      "domain": "AI assistance",
+      "type": "Action",
+      "status": "Proposed",
+      "definition": "Summary creates a short explanation of a Note or Notebook using content the user is allowed to read.",
+      "badges": [
+        "AI feature"
+      ],
+      "aiReadiness": "Draft",
+      "owner": "AI team",
+      "source": "AI assistance concept",
+      "openQuestions": [
+        "Should AI Summary cite the Notes it used?"
+      ]
     }
   ],
   "relationships": [
     {
-      "from": "product",
-      "relationship": "has",
-      "to": "variant",
+      "from": "notebook",
+      "relationship": "contains",
+      "to": "note",
       "kind": "structural",
       "status": "Approved",
-      "notes": "One product can have many variants."
+      "notes": "A Notebook contains Notes."
+    },
+    {
+      "from": "note",
+      "relationship": "uses",
+      "to": "tag",
+      "kind": "structural",
+      "status": "Approved",
+      "notes": "A Note can use several Tags."
+    },
+    {
+      "from": "shared_space",
+      "relationship": "shares",
+      "to": "notebook",
+      "kind": "structural",
+      "status": "Proposed",
+      "notes": "A Shared Space can expose selected Notebooks to teammates."
+    },
+    {
+      "from": "permission",
+      "relationship": "governs",
+      "to": "note",
+      "kind": "constraint",
+      "status": "Proposed",
+      "notes": "Permission decides who can read or change a Note."
+    },
+    {
+      "from": "summary",
+      "relationship": "summarizes",
+      "to": "note",
+      "kind": "action",
+      "status": "Proposed",
+      "notes": "Summary can summarize a Note only when Permission allows access."
+    },
+    {
+      "from": "summary",
+      "relationship": "summarizes",
+      "to": "notebook",
+      "kind": "action",
+      "status": "Proposed",
+      "notes": "Summary can summarize a Notebook by using its Notes."
     }
   ],
   "openQuestions": [
-    "Which team approves changes to availability rules?"
-  ]
+    "Can one Note belong to multiple Notebooks, or exactly one?",
+    "Should Summary show which Notes were used?"
+  ],
+  "map": {
+    "direction": "TD",
+    "hero": "note"
+  }
 }
